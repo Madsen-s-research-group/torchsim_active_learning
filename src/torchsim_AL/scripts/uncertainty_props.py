@@ -62,6 +62,7 @@ def _build_prop_calculators(model, frequency=1):
             "kinetic_energy": lambda state, model: ts.calc_kinetic_energy(
                 momenta=state.momenta,
                 masses=state.masses,
+                system_idx=state.system_idx,
             ),
         },
     }
