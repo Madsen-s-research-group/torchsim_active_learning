@@ -26,6 +26,7 @@ dependencies = [
     "ase>=3.26",
     "torch-sim-atomistic>=0.7,<0.8",
     "mace-torch>=0.3.16",
+    "torch>=2,<2.16",
 ]
 readme = "README.md"
 dynamic = ["version"]

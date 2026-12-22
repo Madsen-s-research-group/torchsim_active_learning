@@ -63,3 +63,55 @@ jobs:
         with:
           name: test-report
           path: report.xml
+
+  # Optional uv install path: checks that the committed uv.lock matches
+  # pyproject.toml (--locked) and that the locked environment passes. pip
+  # (job above) stays the primary install; this job only guards the lock.
+  # Note: the lock pins torch from PyPI, so this installs the CUDA build.
+  pytest-uv:
+    runs-on: ubuntu-latest
+    container: python:3.12
+    timeout-minutes: 60
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      UV_LINK_MODE: copy
+      UV_PYTHON_DOWNLOADS: never
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same idea as above: caches inside the workspace so actions/cache can
+      # restore them.
+      - name: Point caches into the workspace
+        run: |
+          echo "UV_CACHE_DIR=$GITHUB_WORKSPACE/.cache/uv" >> "$GITHUB_ENV"
+          echo "XDG_CACHE_HOME=$GITHUB_WORKSPACE/.cache" >> "$GITHUB_ENV"
+
+      # Keyed on the lock: rebuilt only when the locked environment changes.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .cache/uv
+            .cache/mace
+          key: uv-${{ hashFiles('uv.lock') }}
+
+      - name: Install
+        run: |
+          python -V
+          pip install uv
+          uv --version
+          # --locked fails if uv.lock is out of date with pyproject.toml.
+          uv sync --locked --extra dev --extra quests
+
+      - name: Run tests
+        run: uv run --frozen pytest tests/ -v --junitxml=report-uv.xml
+
+      # Drop pre-built wheels from the cache so it stays small.
+      - name: Prune uv cache
+        if: always()
+        run: uv cache prune --ci
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report-uv
+          path: report-uv.xml
